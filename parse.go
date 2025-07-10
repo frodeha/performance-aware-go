@@ -159,12 +159,12 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 		case 0b01:
 			operand1 = OperandRegister{Reg: parseRegister(m["REG"], m["W"])}
 			b0 := next()
-			operand2 = OperandMemory{Address: parseAddressCalculation(m["RM"]), Displacement: int(uint8(b0))}
+			operand2 = OperandMemory{Address: parseAddressCalculation(m["RM"]), Displacement: int(int8(b0))}
 		case 0b10:
 			operand1 = OperandRegister{Reg: parseRegister(m["REG"], m["W"])}
 			b0 := next()
 			b1 := next()
-			operand2 = OperandMemory{Address: parseAddressCalculation(m["RM"]), Displacement: int(uint16(b1)<<8 | uint16(b0))}
+			operand2 = OperandMemory{Address: parseAddressCalculation(m["RM"]), Displacement: int(int16(b1)<<8 | int16(b0))}
 		case 0b11: // Register to register mode
 			operand1 = OperandRegister{Reg: parseRegister(m["REG"], m["W"])}
 			operand2 = OperandRegister{Reg: parseRegister(m["RM"], m["W"])}
