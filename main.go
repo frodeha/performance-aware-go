@@ -43,11 +43,20 @@ const (
 	REG_DI
 )
 
+var TestFiles = []string{
+	"listings/part_1/listing_0037_single_register_mov",
+	"listings/part_1/listing_0038_many_register_mov",
+	"listings/part_1/listing_0039_more_movs",
+	"listings/part_1/listing_0040_challenge_movs",
+	"listings/part_1/listing_0041_add_sub_cmp_jnz",
+	"listings/part_1/listing_0042_completionist_decode",
+}
+
 func main() {
-	file := "listings/part_1/listing_0038_many_register_mov"
+	file := TestFiles[2]
 
 	bytes, err := os.ReadFile(file)
-	fatal(err)
+	_fatal(err)
 
 	instructions := parseInstructions(bytes)
 
@@ -55,7 +64,7 @@ func main() {
 	printInstructions(os.Stdout, instructions)
 }
 
-func fatal(err error) {
+func _fatal(err error) {
 	if err != nil {
 		panic(err)
 	}

@@ -24,20 +24,22 @@ func printHeader(out io.Writer, filename string, instructions []Instr) {
 	fmt.Fprintf(out, ";\n")
 	fmt.Fprintf(out, "; ==============================================================\n")
 	fmt.Fprintf(out, "\n")
-	fmt.Fprintf(out, "bits 16\n")
-	fmt.Fprintf(out, "\n")
+
 }
 
 func printInstructions(out io.Writer, instructions []Instr) {
+	fmt.Fprintf(out, "bits 16\n")
+	fmt.Fprintf(out, "\n")
+
 	for _, i := range instructions {
 		code, err := opCodeToString(i.OpCode)
-		fatal(err)
+		_fatal(err)
 
 		op1, err := operandToString(i.Operands[0])
-		fatal(err)
+		_fatal(err)
 
 		op2, err := operandToString(i.Operands[1])
-		fatal(err)
+		_fatal(err)
 
 		fmt.Fprintf(out, "%s %s, %s\n", code, op1, op2)
 	}
