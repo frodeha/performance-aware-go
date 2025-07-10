@@ -86,6 +86,13 @@ var InstructionSet = []Instruction{
 	NewInstructionEncoding(Literal{Op: OP_ADD, Pattern: 0b100000, Count: 6}, IMPL_D(1), S, W, MOD, EXPECT(0b000, 3), RM, DATA, DATA_IF_W),
 	// Add Immediate to accumulator
 	NewInstructionEncoding(Literal{Op: OP_ADD, Pattern: 0b0000010, Count: 7}, IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
+
+	// Sub Register/Memory with register to either
+	NewInstructionEncoding(Literal{Op: OP_SUB, Pattern: 0b001010, Count: 6}, D, W, MOD, REG, RM),
+	// Sub Immediate to register/memory
+	NewInstructionEncoding(Literal{Op: OP_SUB, Pattern: 0b100000, Count: 6}, IMPL_D(1), S, W, MOD, EXPECT(0b101, 3), RM, DATA, DATA_IF_W),
+	// Sub Immediate to accumulator
+	NewInstructionEncoding(Literal{Op: OP_SUB, Pattern: 0b0010110, Count: 7}, IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
 }
 
 func NewInstructionEncoding(lit Literal, encoding ...BitEncoding) Instruction {
@@ -172,7 +179,7 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 
 		bitVal := int(readBits(b, bitsRead, enc.Size))
 		if enc.Field == BitField_LiteralBits {
-			_assert(bitVal == enc.Value)
+			_assert(bitVal == enc.Value, "bits did not match expected literal - expected: %b, actual: %b", enc.Value, bitVal)
 			m[enc.Field] = enc.Value
 		} else {
 			m[enc.Field] = bitVal
@@ -182,7 +189,7 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 	}
 
 	// We should always end on a byte boundary when all encodings have been applied
-	_assert(bitsRead == 8)
+	_assert(bitsRead == 8, "expected bit pattern to end on a byte boundary")
 	_debug("parsed encoding parts: %+v\n", m)
 
 	var (
@@ -261,7 +268,7 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 }
 
 func readBits(b byte, at int, count int) byte {
-	_assert(at+count <= 8)
+	_assert(at+count <= 8, "tried to read %d bits from byte with only %d unread bits", count, 8-at)
 	b = b >> (8 - at - count)
 	b &= ^(0b1111_1111 << count)
 	return b
@@ -285,6 +292,6 @@ func parseAddressCalculation(rm int) AddressCalculation {
 		ADDRESS_CALCULATION_BX,
 	}
 
-	_assert(rm < len(calcs))
+	_assert(rm < len(calcs), "RM is too large to contain an address calculation - expected < %d, actual %d", len(calcs), rm)
 	return calcs[rm]
 }

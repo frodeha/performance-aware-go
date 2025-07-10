@@ -18,6 +18,7 @@ type OpCode int
 const (
 	OP_MOV = iota
 	OP_ADD
+	OP_SUB
 )
 
 type OperandRegister struct {
@@ -105,9 +106,9 @@ func _fatal(err error) {
 	}
 }
 
-func _assert(b bool) {
+func _assert(b bool, msg string, args ...interface{}) {
 	if !b {
-		panic("assert tripped")
+		panic(fmt.Sprintf("[Assert failed]: %s", fmt.Sprintf(msg, args...)))
 	}
 }
 

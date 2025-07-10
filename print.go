@@ -107,7 +107,7 @@ func addressCalculationToString(calc AddressCalculation, displacement int) strin
 	case ADDRESS_CALCULATION_BX:
 		s = "bx"
 	default:
-		_assert(false) // Unreachable
+		_assert(false, "unreachable codepath triggered") // Unreachable
 	}
 
 	if displacement == 0 {
@@ -158,6 +158,6 @@ func registerToString(r Reg) string {
 	}
 
 	// Unreachable
-	_assert(false)
+	_assert(false, "unreachable codepath triggered") // Unreachable
 	return ""
 }
