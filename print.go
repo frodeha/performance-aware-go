@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"io"
-	"strconv"
 	"time"
 )
 
@@ -36,10 +35,11 @@ func printInstructions(out io.Writer, instructions []Instr) {
 		code, err := opCodeToString(i.OpCode)
 		_fatal(err)
 
-		op1, err := operandToString(i.Operands[0])
+		op1, err := operandToString(i.Operands[0], i.Wide, false)
 		_fatal(err)
 
-		op2, err := operandToString(i.Operands[1])
+		_, destIsAddr := i.Operands[0].(OperandMemory)
+		op2, err := operandToString(i.Operands[1], i.Wide, destIsAddr)
 		_fatal(err)
 
 		fmt.Fprintf(out, "%s %s, %s\n", code, op1, op2)
@@ -56,12 +56,12 @@ func opCodeToString(code OpCode) (string, error) {
 	return "", fmt.Errorf("unsupported op code: %T", code)
 }
 
-func operandToString(operand interface{}) (string, error) {
+func operandToString(operand interface{}, wide bool, destIsAddr bool) (string, error) {
 	switch o := operand.(type) {
 	case OperandRegister:
 		return registerToString(o.Reg), nil
 	case OperandImmediate:
-		return immediateToString(o.Data), nil
+		return immediateToString(o.Data, wide, destIsAddr), nil
 	case OperandMemory:
 		return addressCalculationToString(o.Address, o.Displacement), nil
 	}
@@ -69,11 +69,23 @@ func operandToString(operand interface{}) (string, error) {
 	return "", fmt.Errorf("unsupported operand: %T", operand)
 }
 
-func immediateToString(data int) string {
-	return strconv.Itoa(data)
+func immediateToString(data int, wide bool, destIsAddr bool) string {
+	if !destIsAddr {
+		return fmt.Sprintf("%d", data)
+	}
+
+	if wide {
+		return fmt.Sprintf("word %d", data)
+	} else {
+		return fmt.Sprintf("byte %d", data)
+	}
 }
 
 func addressCalculationToString(calc AddressCalculation, displacement int) string {
+	if calc == ADDRESS_CALCULATION_DIRECT_ADDRESS {
+		return fmt.Sprintf("[%d]", displacement)
+	}
+
 	var s string
 	switch calc {
 	case ADDRESS_CALCULATION_BX_SI:
@@ -86,6 +98,8 @@ func addressCalculationToString(calc AddressCalculation, displacement int) strin
 		s = "bp + di"
 	case ADDRESS_CALCULATION_SI:
 		s = "si"
+	case ADDRESS_CALCULATION_DI:
+		s = "di"
 	case ADDRESS_CALCULATION_BP:
 		s = "bp"
 	case ADDRESS_CALCULATION_BX:

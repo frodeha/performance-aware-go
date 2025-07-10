@@ -19,6 +19,7 @@ func TestE2E(t *testing.T) {
 		{InputFile: TestFiles[0], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[0])},
 		{InputFile: TestFiles[1], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[1])},
 		{InputFile: TestFiles[2], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[2])},
+		{InputFile: TestFiles[3], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[3])},
 	}
 
 	parse := func(input string) []string {

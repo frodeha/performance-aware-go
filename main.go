@@ -10,6 +10,7 @@ type Instr struct {
 	Operands [2]any
 
 	Size int
+	Wide bool
 }
 
 type OpCode int
@@ -77,7 +78,12 @@ var TestFiles = []string{
 }
 
 func main() {
-	file := TestFiles[2]
+	var file string
+	if false {
+		file = "debug/scratchpad"
+	} else {
+		file = TestFiles[3]
+	}
 
 	bytes, err := os.ReadFile(file)
 	_fatal(err)

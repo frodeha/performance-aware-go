@@ -50,6 +50,12 @@ func parseInstructions(bytes []byte) ([]Instr, error) {
 			return "DATA_IF_W", 1, 0
 		}
 
+		EXPL = func(t string, value int, size int) Something {
+			return func(b byte, i int) (string, int, int) {
+				return t, value, size
+			}
+		}
+
 		IMPL = func(t string, value int) Something {
 			return func(b byte, i int) (string, int, int) {
 				return t, value, 0
@@ -65,13 +71,23 @@ func parseInstructions(bytes []byte) ([]Instr, error) {
 		},
 		{
 			// Immediate to register/memory
-			Match:    Literal{Op: OP_MOV, Pattern: 0b1100011, Count: 6},
-			Encoding: []Something{IMPL("D", 1), W, MOD, IMPL("REG", 0), RM},
+			Match:    Literal{Op: OP_MOV, Pattern: 0b1100011, Count: 7},
+			Encoding: []Something{IMPL("D", 1), W, MOD, EXPL("REG", -1, 3), RM, DATA, DATA_IF_W},
 		},
 		{
 			// Immediate to register
 			Match:    Literal{Op: OP_MOV, Pattern: 0b1011, Count: 4},
 			Encoding: []Something{W, REG, DATA, DATA_IF_W, IMPL("D", 1)},
+		},
+		{
+			// Memory to accumulator
+			Match:    Literal{Op: OP_MOV, Pattern: 0b1010000, Count: 7},
+			Encoding: []Something{W, IMPL("REG", 0b000), IMPL("D", 1), IMPL("MOD", 0b00), IMPL("RM", 0b110)},
+		},
+		{
+			// Accumulator to memory
+			Match:    Literal{Op: OP_MOV, Pattern: 0b1010001, Count: 7},
+			Encoding: []Something{W, IMPL("REG", 0b000), IMPL("D", 0), IMPL("MOD", 0b00), IMPL("RM", 0b110)},
 		},
 	}
 
@@ -155,45 +171,52 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 
 	// We should always end on a byte boundary when all encodings have been applied
 	_assert(bitsRead == 8)
+	_debug("parsed encoding parts: %+v\n", m)
 
 	var (
 		operand1 interface{}
 		operand2 interface{}
 	)
 
-	mod, ok := m["MOD"]
-	if ok {
-		switch mod {
-		case 0b00: // Memory mode, no displacement
-			operand1 = OperandRegister{Reg: parseRegister(m["REG"], m["W"])}
-			operand2 = OperandMemory{Address: parseAddressCalculation(m["RM"])}
-		case 0b01:
-			operand1 = OperandRegister{Reg: parseRegister(m["REG"], m["W"])}
-			operand2 = OperandMemory{Address: parseAddressCalculation(m["RM"]), Displacement: nexti8()}
-		case 0b10:
-			operand1 = OperandRegister{Reg: parseRegister(m["REG"], m["W"])}
-			operand2 = OperandMemory{Address: parseAddressCalculation(m["RM"]), Displacement: nexti16()}
-		case 0b11: // Register to register mode
-			operand1 = OperandRegister{Reg: parseRegister(m["REG"], m["W"])}
-			operand2 = OperandRegister{Reg: parseRegister(m["RM"], m["W"])}
-		default:
-			return Instr{}, fmt.Errorf("unsupported MOD %02b", m["MOD"])
-		}
+	mod := m["MOD"]
+	reg := m["REG"]
+	rm := m["RM"]
+	w := m["W"]
+
+	hasData := mod != 0b11 && m["DATA"] != 0
+	hasWideData := hasData && w != 0 && m["DATA_IF_W"] != 0
+
+	hasDisplacement := (mod == 0b01)
+	hasWideDisplacement := (mod == 0b10) || (mod == 0b00 && rm == 0b110)
+
+	var displacement int
+	if hasWideDisplacement {
+		displacement = nexti16()
+	} else if hasDisplacement {
+		displacement = nexti8()
 	}
 
-	if m["DATA"] != 0 {
-		operand1 = OperandRegister{Reg: parseRegister(m["REG"], m["W"])}
+	var data int
+	if hasWideData {
+		data = nexti16()
+	} else if hasData {
+		data = nexti8()
+	}
 
-		var data int
-		if m["W"] == 1 && m["DATA_IF_W"] != 0 {
-			b0 := next()
-			b1 := next()
-			data = int(int16(b1)<<8 | int16(b0))
-		} else {
-			b0 := next()
-			data = int(int8(b0))
-		}
+	if reg != -1 {
+		operand1 = OperandRegister{Reg: parseRegister(reg, w)}
+	} else {
+		operand1 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
+	}
+
+	if mod == 0b11 {
+		operand2 = OperandRegister{Reg: parseRegister(rm, w)}
+	} else if mod == 0b00 && rm == 0b110 {
+		operand2 = OperandMemory{Address: ADDRESS_CALCULATION_DIRECT_ADDRESS, Displacement: displacement}
+	} else if hasData {
 		operand2 = OperandImmediate{Data: data}
+	} else {
+		operand2 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
 	}
 
 	if operand1 == nil || operand2 == nil {
@@ -201,7 +224,7 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 	}
 
 	var (
-		instr = Instr{OpCode: i.Match.Op, Size: nextByteIdx}
+		instr = Instr{OpCode: i.Match.Op, Size: nextByteIdx, Wide: w == 1}
 	)
 
 	if m["D"] == 1 {
