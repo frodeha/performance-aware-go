@@ -53,6 +53,8 @@ func opCodeToString(code OpCode) (string, error) {
 		return "mov", nil
 	case OP_ADD:
 		return "add", nil
+	case OP_SUB:
+		return "sub", nil
 	}
 
 	return "", fmt.Errorf("unsupported op code: %T", code)
