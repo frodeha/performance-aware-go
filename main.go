@@ -17,6 +17,7 @@ type OpCode int
 
 const (
 	OP_MOV = iota
+	OP_ADD
 )
 
 type OperandRegister struct {
@@ -82,11 +83,12 @@ func main() {
 	if false {
 		file = "debug/scratchpad"
 	} else {
-		file = TestFiles[0]
+		file = TestFiles[4]
 	}
 
 	bytes, err := os.ReadFile(file)
 	_fatal(err)
+	_debug("All bytes: %08b\n", bytes)
 
 	instructions, err := parseInstructions(bytes)
 	if err != nil {

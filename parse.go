@@ -22,6 +22,7 @@ const (
 	BitField_MOD
 	BitField_REG
 	BitField_RM
+	BitField_S
 	BitField_DATA
 	BitField_DATA_IF_W
 
@@ -55,6 +56,7 @@ var (
 	MOD = NewBitEncoding(BitField_MOD, 2)
 	REG = NewBitEncoding(BitField_REG, 3)
 	RM  = NewBitEncoding(BitField_RM, 3)
+	S   = NewBitEncoding(BitField_S, 1)
 
 	IMPL_D   = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_D, value) }
 	IMPL_REG = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_REG, value) }
@@ -67,16 +69,23 @@ var (
 )
 
 var InstructionSet = []Instruction{
-	// Register/Memory to/from register
+	// Move Register/Memory to/from register
 	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b100010, Count: 6}, D, W, MOD, REG, RM),
-	// Immediate to register/memory
+	// Move Immediate to register/memory
 	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1100011, Count: 7}, IMPL_D(1), W, MOD, EXPECT(0b000, 3), RM, DATA, DATA_IF_W),
-	// Immediate to register
+	// Move Immediate to register
 	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1011, Count: 4}, W, REG, DATA, DATA_IF_W, IMPL_D(1)),
-	// Memory to accumulator
-	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1010000, Count: 7}, IMPL_D(1), W, IMPL_REG(0b000), IMPL_MOD(0b00), IMPL_RM(0b110)),
-	// Accumulator to memory
-	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1010001, Count: 7}, IMPL_D(0), W, IMPL_REG(0b000), IMPL_MOD(0b00), IMPL_RM(0b110)),
+	// Move Memory to accumulator
+	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1010000, Count: 7}, IMPL_D(1), W, IMPL_MOD(0b00), IMPL_REG(0b000), IMPL_RM(0b110)),
+	// Move Accumulator to memory
+	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1010001, Count: 7}, IMPL_D(0), W, IMPL_MOD(0b00), IMPL_REG(0b000), IMPL_RM(0b110)),
+
+	// Add Register/Memory with register to either
+	NewInstructionEncoding(Literal{Op: OP_ADD, Pattern: 0b000000, Count: 6}, D, W, MOD, REG, RM),
+	// Add Immediate to register/memory
+	NewInstructionEncoding(Literal{Op: OP_ADD, Pattern: 0b100000, Count: 6}, IMPL_D(1), S, W, MOD, EXPECT(0b000, 3), RM, DATA, DATA_IF_W),
+	// Add Immediate to accumulator
+	NewInstructionEncoding(Literal{Op: OP_ADD, Pattern: 0b0000010, Count: 7}, IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
 }
 
 func NewInstructionEncoding(lit Literal, encoding ...BitEncoding) Instruction {
@@ -118,7 +127,7 @@ func parseInstructions(bytes []byte) ([]Instr, error) {
 }
 
 func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
-	_debug("%08b\n", bytes)
+	_debug("Instruction bytes: %08b\n", bytes)
 
 	var (
 		nextByteIdx = 0
@@ -186,9 +195,10 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 	rm := m[BitField_RM]
 	w := m[BitField_W]
 	d := m[BitField_D]
+	s := m[BitField_S]
 
-	hasData := mod != 0b11 && m[BitField_DATA] != 0
-	hasWideData := hasData && w != 0 && m[BitField_DATA_IF_W] != 0
+	hasData := m[BitField_DATA] != 0
+	hasWideData := hasData && w != 0 && m[BitField_DATA_IF_W] != 0 && s == 0
 
 	hasDisplacement := (mod == 0b01)
 	hasWideDisplacement := (mod == 0b10) || (mod == 0b00 && rm == 0b110)
@@ -208,17 +218,23 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 	}
 
 	if hasRegister {
+		// If there's a register, that becomes operand 1 always
 		operand1 = OperandRegister{Reg: parseRegister(reg, w)}
+	} else if !hasRegister && mod == 0b11 {
+		// If this is register to register mode, but we don't have reg, the register must be
+		// in the rm, which becomes operand 1, and operand 2 is an immediate
+		operand1 = OperandRegister{Reg: parseRegister(rm, w)}
 	} else {
+		// Operand 1 is an address
 		operand1 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
 	}
 
-	if mod == 0b11 {
+	if hasData {
+		operand2 = OperandImmediate{Data: data}
+	} else if mod == 0b11 && !hasData {
 		operand2 = OperandRegister{Reg: parseRegister(rm, w)}
 	} else if mod == 0b00 && rm == 0b110 {
 		operand2 = OperandMemory{Address: ADDRESS_CALCULATION_DIRECT_ADDRESS, Displacement: displacement}
-	} else if hasData {
-		operand2 = OperandImmediate{Data: data}
 	} else {
 		operand2 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
 	}

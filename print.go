@@ -51,6 +51,8 @@ func opCodeToString(code OpCode) (string, error) {
 	switch code {
 	case OP_MOV:
 		return "mov", nil
+	case OP_ADD:
+		return "add", nil
 	}
 
 	return "", fmt.Errorf("unsupported op code: %T", code)
@@ -70,15 +72,15 @@ func operandToString(operand interface{}, wide bool, destIsAddr bool) (string, e
 }
 
 func immediateToString(data int, wide bool, destIsAddr bool) string {
-	if !destIsAddr {
-		return fmt.Sprintf("%d", data)
+	if destIsAddr {
+		if wide {
+			return fmt.Sprintf("word %d", data)
+		} else {
+			return fmt.Sprintf("byte %d", data)
+		}
 	}
+	return fmt.Sprintf("%d", data)
 
-	if wide {
-		return fmt.Sprintf("word %d", data)
-	} else {
-		return fmt.Sprintf("byte %d", data)
-	}
 }
 
 func addressCalculationToString(calc AddressCalculation, displacement int) string {
