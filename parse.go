@@ -3,20 +3,14 @@ package main
 import "fmt"
 
 type Instruction struct {
-	Match    Literal
+	Op       OpCode
 	Encoding []BitEncoding
-}
-
-type Literal struct {
-	Op      OpCode
-	Pattern uint8
-	Count   int
 }
 
 type BitField int
 
 const (
-	BitField_OPCODE BitField = iota
+	BitField_LIT BitField = iota
 	BitField_D
 	BitField_W
 	BitField_MOD
@@ -62,41 +56,42 @@ var (
 	IMPL_REG = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_REG, value) }
 	IMPL_MOD = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_MOD, value) }
 	IMPL_RM  = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_RM, value) }
-	EXPECT   = func(value int, size int) BitEncoding { return BitEncoding{BitField_LiteralBits, false, size, value} }
 
 	DATA      = NewImplicitBitEncoding(BitField_DATA, 1)
 	DATA_IF_W = NewImplicitBitEncoding(BitField_DATA_IF_W, 1)
+
+	LIT = func(value int, size int) BitEncoding { return BitEncoding{BitField_LIT, false, size, value} }
 )
 
 var InstructionSet = []Instruction{
 	// Move Register/Memory to/from register
-	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b100010, Count: 6}, D, W, MOD, REG, RM),
+	NewInstructionEncoding(OP_MOV, LIT(0b100010, 6), D, W, MOD, REG, RM),
 	// Move Immediate to register/memory
-	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1100011, Count: 7}, IMPL_D(1), W, MOD, EXPECT(0b000, 3), RM, DATA, DATA_IF_W),
+	NewInstructionEncoding(OP_MOV, LIT(0b1100011, 7), IMPL_D(1), W, MOD, LIT(0b000, 3), RM, DATA, DATA_IF_W),
 	// Move Immediate to register
-	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1011, Count: 4}, W, REG, DATA, DATA_IF_W, IMPL_D(1)),
+	NewInstructionEncoding(OP_MOV, LIT(0b1011, 4), W, REG, DATA, DATA_IF_W, IMPL_D(1)),
 	// Move Memory to accumulator
-	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1010000, Count: 7}, IMPL_D(1), W, IMPL_MOD(0b00), IMPL_REG(0b000), IMPL_RM(0b110)),
+	NewInstructionEncoding(OP_MOV, LIT(0b1010000, 7), IMPL_D(1), W, IMPL_MOD(0b00), IMPL_REG(0b000), IMPL_RM(0b110)),
 	// Move Accumulator to memory
-	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1010001, Count: 7}, IMPL_D(0), W, IMPL_MOD(0b00), IMPL_REG(0b000), IMPL_RM(0b110)),
+	NewInstructionEncoding(OP_MOV, LIT(0b1010001, 7), IMPL_D(0), W, IMPL_MOD(0b00), IMPL_REG(0b000), IMPL_RM(0b110)),
 
 	// Add Register/Memory with register to either
-	NewInstructionEncoding(Literal{Op: OP_ADD, Pattern: 0b000000, Count: 6}, D, W, MOD, REG, RM),
+	NewInstructionEncoding(OP_ADD, LIT(0b000000, 6), D, W, MOD, REG, RM),
 	// Add Immediate to register/memory
-	NewInstructionEncoding(Literal{Op: OP_ADD, Pattern: 0b100000, Count: 6}, IMPL_D(1), S, W, MOD, EXPECT(0b000, 3), RM, DATA, DATA_IF_W),
+	NewInstructionEncoding(OP_ADD, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b000, 3), RM, DATA, DATA_IF_W),
 	// Add Immediate to accumulator
-	NewInstructionEncoding(Literal{Op: OP_ADD, Pattern: 0b0000010, Count: 7}, IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
+	NewInstructionEncoding(OP_ADD, LIT(0b0000010, 7), IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
 
 	// Sub Register/Memory with register to either
-	NewInstructionEncoding(Literal{Op: OP_SUB, Pattern: 0b001010, Count: 6}, D, W, MOD, REG, RM),
+	NewInstructionEncoding(OP_SUB, LIT(0b001010, 6), D, W, MOD, REG, RM),
 	// Sub Immediate to register/memory
-	NewInstructionEncoding(Literal{Op: OP_SUB, Pattern: 0b100000, Count: 6}, IMPL_D(1), S, W, MOD, EXPECT(0b101, 3), RM, DATA, DATA_IF_W),
+	NewInstructionEncoding(OP_SUB, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b101, 3), RM, DATA, DATA_IF_W),
 	// Sub Immediate to accumulator
-	NewInstructionEncoding(Literal{Op: OP_SUB, Pattern: 0b0010110, Count: 7}, IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
+	NewInstructionEncoding(OP_SUB, LIT(0b0010110, 7), IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
 }
 
-func NewInstructionEncoding(lit Literal, encoding ...BitEncoding) Instruction {
-	return Instruction{Match: lit, Encoding: encoding}
+func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {
+	return Instruction{Op: code, Encoding: encoding}
 }
 
 func parseInstructions(bytes []byte) ([]Instr, error) {
@@ -108,18 +103,16 @@ func parseInstructions(bytes []byte) ([]Instr, error) {
 			break
 		}
 
+		_debug("Instruction bytes: %08b\n", bytes)
+
 		var matched bool
 		for _, encoding := range InstructionSet {
-			if (bytes[0] >> (8 - encoding.Match.Count)) == encoding.Match.Pattern {
-				instr, err := parseInstruction(bytes, encoding)
-				if err != nil {
-					return instructions, fmt.Errorf("failed to parse instruction matching pattern %b, first byte %b. Error: %s", encoding.Match.Pattern, bytes[0], err)
-				}
-
+			instr, ok := tryParseInstruction(bytes, encoding)
+			if ok {
 				_debug("found instruction Op(%d) [%T, %T] with size %d\n", instr.OpCode, instr.Operands[0], instr.Operands[1], instr.Size)
+
 				instructions = append(instructions, instr)
 				bytes = bytes[instr.Size:]
-
 				matched = true
 				break
 			}
@@ -133,12 +126,9 @@ func parseInstructions(bytes []byte) ([]Instr, error) {
 	return instructions, nil
 }
 
-func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
-	_debug("Instruction bytes: %08b\n", bytes)
-
+func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 	var (
 		nextByteIdx = 0
-		m           = make(map[BitField]int)
 	)
 
 	next := func() byte {
@@ -160,7 +150,12 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 
 	var (
 		b        = next()
-		bitsRead = i.Match.Count
+		bitsRead = 0
+
+		found     = true
+		bitFields = make(map[BitField]int)
+
+		instruction Instr
 	)
 
 	for _, enc := range i.Encoding {
@@ -173,98 +168,104 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 		}
 
 		if enc.Implicit {
-			m[enc.Field] = enc.Value
+			bitFields[enc.Field] = enc.Value
 			continue
 		}
 
-		bitVal := int(readBits(b, bitsRead, enc.Size))
-		if enc.Field == BitField_LiteralBits {
-			_assert(bitVal == enc.Value, "bits did not match expected literal - expected: %b, actual: %b", enc.Value, bitVal)
-			m[enc.Field] = enc.Value
-		} else {
-			m[enc.Field] = bitVal
-		}
-
+		bitValue := int(readBits(b, bitsRead, enc.Size))
 		bitsRead += enc.Size
+
+		if enc.Field == BitField_LIT {
+			// When the encoding has one or more literal bit field(s)
+			// we expect and check that the read bit pattern matches the expected
+			// bit pattern exactly. Every literal must match up for the encoding
+			// to be used to decode the instruction.
+			//
+			// If they don't match, the encoding is not "a match" and there is (probably)
+			// some other encoding that should be used instead.
+			found = found && bitValue == enc.Value
+		} else {
+			bitFields[enc.Field] = bitValue
+		}
 	}
 
 	// We should always end on a byte boundary when all encodings have been applied
 	_assert(bitsRead == 8, "expected bit pattern to end on a byte boundary")
-	_debug("parsed encoding parts: %+v\n", m)
 
-	var (
-		operand1 interface{}
-		operand2 interface{}
-	)
+	if found {
+		_debug("parsed encoding parts: %+v\n", bitFields)
 
-	mod := m[BitField_MOD]
-	reg, hasRegister := m[BitField_REG]
-	rm := m[BitField_RM]
-	w := m[BitField_W]
-	d := m[BitField_D]
-	s := m[BitField_S]
+		var (
+			operand1 interface{}
+			operand2 interface{}
+		)
 
-	hasData := m[BitField_DATA] != 0
-	hasWideData := hasData && w != 0 && m[BitField_DATA_IF_W] != 0 && s == 0
+		mod := bitFields[BitField_MOD]
+		reg, hasRegister := bitFields[BitField_REG]
+		rm := bitFields[BitField_RM]
+		w := bitFields[BitField_W]
+		d := bitFields[BitField_D]
+		s := bitFields[BitField_S]
 
-	hasDisplacement := (mod == 0b01)
-	hasWideDisplacement := (mod == 0b10) || (mod == 0b00 && rm == 0b110)
+		hasData := bitFields[BitField_DATA] != 0
+		hasWideData := hasData && w != 0 && bitFields[BitField_DATA_IF_W] != 0 && s == 0
 
-	var displacement int
-	if hasWideDisplacement {
-		displacement = nexti16()
-	} else if hasDisplacement {
-		displacement = nexti8()
+		hasDisplacement := (mod == 0b01)
+		hasWideDisplacement := (mod == 0b10) || (mod == 0b00 && rm == 0b110)
+
+		var displacement int
+		if hasWideDisplacement {
+			displacement = nexti16()
+		} else if hasDisplacement {
+			displacement = nexti8()
+		}
+
+		var data int
+		if hasWideData {
+			data = nexti16()
+		} else if hasData {
+			data = nexti8()
+		}
+
+		if hasRegister {
+			// If there's a register, that becomes operand 1 always
+			operand1 = OperandRegister{Reg: parseRegister(reg, w)}
+		} else if !hasRegister && mod == 0b11 {
+			// If this is register to register mode, but we don't have reg, the register must be
+			// in the rm, which becomes operand 1, and operand 2 is an immediate
+			operand1 = OperandRegister{Reg: parseRegister(rm, w)}
+		} else {
+			// Operand 1 is an address
+			operand1 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
+		}
+
+		if hasData {
+			operand2 = OperandImmediate{Data: data}
+		} else if mod == 0b11 && !hasData {
+			operand2 = OperandRegister{Reg: parseRegister(rm, w)}
+		} else if mod == 0b00 && rm == 0b110 {
+			operand2 = OperandMemory{Address: ADDRESS_CALCULATION_DIRECT_ADDRESS, Displacement: displacement}
+		} else {
+			operand2 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
+		}
+
+		_assert(operand1 != nil, "missing operand 1")
+		_assert(operand2 != nil, "missing operand 2")
+
+		instruction.OpCode = i.Op
+		instruction.Size = nextByteIdx
+		instruction.Wide = w == 1
+
+		if d == 1 {
+			instruction.Operands[0] = operand1
+			instruction.Operands[1] = operand2
+		} else {
+			instruction.Operands[0] = operand2
+			instruction.Operands[1] = operand1
+		}
 	}
 
-	var data int
-	if hasWideData {
-		data = nexti16()
-	} else if hasData {
-		data = nexti8()
-	}
-
-	if hasRegister {
-		// If there's a register, that becomes operand 1 always
-		operand1 = OperandRegister{Reg: parseRegister(reg, w)}
-	} else if !hasRegister && mod == 0b11 {
-		// If this is register to register mode, but we don't have reg, the register must be
-		// in the rm, which becomes operand 1, and operand 2 is an immediate
-		operand1 = OperandRegister{Reg: parseRegister(rm, w)}
-	} else {
-		// Operand 1 is an address
-		operand1 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
-	}
-
-	if hasData {
-		operand2 = OperandImmediate{Data: data}
-	} else if mod == 0b11 && !hasData {
-		operand2 = OperandRegister{Reg: parseRegister(rm, w)}
-	} else if mod == 0b00 && rm == 0b110 {
-		operand2 = OperandMemory{Address: ADDRESS_CALCULATION_DIRECT_ADDRESS, Displacement: displacement}
-	} else {
-		operand2 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
-	}
-
-	if operand1 == nil || operand2 == nil {
-		return Instr{}, fmt.Errorf("missing one or more operands")
-	}
-
-	instr := Instr{
-		OpCode: i.Match.Op,
-		Size:   nextByteIdx,
-		Wide:   w == 1,
-	}
-
-	if d == 1 {
-		instr.Operands[0] = operand1
-		instr.Operands[1] = operand2
-	} else {
-		instr.Operands[0] = operand2
-		instr.Operands[1] = operand1
-	}
-
-	return instr, nil
+	return instruction, found
 }
 
 func readBits(b byte, at int, count int) byte {
