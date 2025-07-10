@@ -4,7 +4,7 @@ import "fmt"
 
 type Instruction struct {
 	Match    Literal
-	Encoding []Something
+	Encoding []BitEncoding
 }
 
 type Literal struct {
@@ -13,106 +13,98 @@ type Literal struct {
 	Count   int
 }
 
-type Match func(byte) (string, int)
+type BitField int
 
-type Something func(byte, int) (string, int, int)
+const (
+	BitField_OPCODE BitField = iota
+	BitField_D
+	BitField_W
+	BitField_MOD
+	BitField_REG
+	BitField_RM
+	BitField_DATA
+	BitField_DATA_IF_W
 
-func (s Something) NumBits() int {
-	_, _, size := s(0, 0)
-	return size
+	BitField_LiteralBits
+)
+
+type BitEncoding struct {
+	// The Field value of the BitEncoding (`D`, `W`, `MOD` etc)
+	Field BitField
+	// Whether the encoding is Implicit or not.
+	// An encoding is implicit if it's given by the context of the operator its used with instead of
+	// read from the instruction byte(s) itself
+	Implicit bool
+	// The Size of the encoding in bits, should be zero if the encoding is implicit
+	Size int
+	// The Value of the encoding if the encoding is implicit
+	Value int
 }
 
-func enc(t string, size int) Something {
-	return func(b byte, at int) (string, int, int) {
-		return t, int(read(b, at, size)), size
-	}
+func NewBitEncoding(field BitField, size int) BitEncoding {
+	return BitEncoding{Field: field, Size: size}
 }
 
-func read(b byte, at int, count int) byte {
-	_assert(at+count <= 8)
-	b = b >> (8 - at - count)
-	b &= ^(0b1111_1111 << count)
-	return b
+func NewImplicitBitEncoding(field BitField, value int) BitEncoding {
+	return BitEncoding{Field: field, Size: 0, Implicit: true, Value: value}
+}
+
+var (
+	D   = NewBitEncoding(BitField_D, 1)
+	W   = NewBitEncoding(BitField_W, 1)
+	MOD = NewBitEncoding(BitField_MOD, 2)
+	REG = NewBitEncoding(BitField_REG, 3)
+	RM  = NewBitEncoding(BitField_RM, 3)
+
+	IMPL_D   = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_D, value) }
+	IMPL_REG = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_REG, value) }
+	IMPL_MOD = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_MOD, value) }
+	IMPL_RM  = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_RM, value) }
+	EXPECT   = func(value int, size int) BitEncoding { return BitEncoding{BitField_LiteralBits, false, size, value} }
+
+	DATA      = NewImplicitBitEncoding(BitField_DATA, 1)
+	DATA_IF_W = NewImplicitBitEncoding(BitField_DATA_IF_W, 1)
+)
+
+var InstructionSet = []Instruction{
+	// Register/Memory to/from register
+	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b100010, Count: 6}, D, W, MOD, REG, RM),
+	// Immediate to register/memory
+	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1100011, Count: 7}, IMPL_D(1), W, MOD, EXPECT(0b000, 3), RM, DATA, DATA_IF_W),
+	// Immediate to register
+	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1011, Count: 4}, W, REG, DATA, DATA_IF_W, IMPL_D(1)),
+	// Memory to accumulator
+	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1010000, Count: 7}, IMPL_D(1), W, IMPL_REG(0b000), IMPL_MOD(0b00), IMPL_RM(0b110)),
+	// Accumulator to memory
+	NewInstructionEncoding(Literal{Op: OP_MOV, Pattern: 0b1010001, Count: 7}, IMPL_D(0), W, IMPL_REG(0b000), IMPL_MOD(0b00), IMPL_RM(0b110)),
+}
+
+func NewInstructionEncoding(lit Literal, encoding ...BitEncoding) Instruction {
+	return Instruction{Match: lit, Encoding: encoding}
 }
 
 func parseInstructions(bytes []byte) ([]Instr, error) {
-
-	var (
-		D    = enc("D", 1)
-		W    = enc("W", 1)
-		MOD  = enc("MOD", 2)
-		REG  = enc("REG", 3)
-		RM   = enc("RM", 3)
-		DATA = func(b byte, i int) (string, int, int) {
-			return "DATA", 1, 0
-		}
-		DATA_IF_W = func(b byte, i int) (string, int, int) {
-			return "DATA_IF_W", 1, 0
-		}
-
-		EXPL = func(t string, value int, size int) Something {
-			return func(b byte, i int) (string, int, int) {
-				return t, value, size
-			}
-		}
-
-		IMPL = func(t string, value int) Something {
-			return func(b byte, i int) (string, int, int) {
-				return t, value, 0
-			}
-		}
-	)
-
-	is := []Instruction{
-		{
-			// Register/Memory to/from register
-			Match:    Literal{Op: OP_MOV, Pattern: 0b100010, Count: 6},
-			Encoding: []Something{D, W, MOD, REG, RM},
-		},
-		{
-			// Immediate to register/memory
-			Match:    Literal{Op: OP_MOV, Pattern: 0b1100011, Count: 7},
-			Encoding: []Something{IMPL("D", 1), W, MOD, EXPL("REG", -1, 3), RM, DATA, DATA_IF_W},
-		},
-		{
-			// Immediate to register
-			Match:    Literal{Op: OP_MOV, Pattern: 0b1011, Count: 4},
-			Encoding: []Something{W, REG, DATA, DATA_IF_W, IMPL("D", 1)},
-		},
-		{
-			// Memory to accumulator
-			Match:    Literal{Op: OP_MOV, Pattern: 0b1010000, Count: 7},
-			Encoding: []Something{W, IMPL("REG", 0b000), IMPL("D", 1), IMPL("MOD", 0b00), IMPL("RM", 0b110)},
-		},
-		{
-			// Accumulator to memory
-			Match:    Literal{Op: OP_MOV, Pattern: 0b1010001, Count: 7},
-			Encoding: []Something{W, IMPL("REG", 0b000), IMPL("D", 0), IMPL("MOD", 0b00), IMPL("RM", 0b110)},
-		},
-	}
-
 	var (
 		instructions []Instr
 	)
-
 	for {
 		if len(bytes) == 0 {
 			break
 		}
 
 		var matched bool
-		for _, i := range is {
-			if (bytes[0] >> (8 - i.Match.Count)) == i.Match.Pattern {
-				matched = true
-
-				instr, err := parseInstruction(bytes, i)
+		for _, encoding := range InstructionSet {
+			if (bytes[0] >> (8 - encoding.Match.Count)) == encoding.Match.Pattern {
+				instr, err := parseInstruction(bytes, encoding)
 				if err != nil {
-					return instructions, fmt.Errorf("failed to parse instruction matching pattern %b, first byte %b. Error: %s", i.Match.Pattern, bytes[0], err)
+					return instructions, fmt.Errorf("failed to parse instruction matching pattern %b, first byte %b. Error: %s", encoding.Match.Pattern, bytes[0], err)
 				}
 
 				_debug("found instruction Op(%d) [%T, %T] with size %d\n", instr.OpCode, instr.Operands[0], instr.Operands[1], instr.Size)
 				instructions = append(instructions, instr)
 				bytes = bytes[instr.Size:]
+
+				matched = true
 				break
 			}
 		}
@@ -130,7 +122,7 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 
 	var (
 		nextByteIdx = 0
-		m           = make(map[string]int)
+		m           = make(map[BitField]int)
 	)
 
 	next := func() byte {
@@ -155,18 +147,29 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 		bitsRead = i.Match.Count
 	)
 
-	for _, e := range i.Encoding {
+	for _, enc := range i.Encoding {
 		// If the encoding expects to read more than zero bits
 		// from the byte and we have read the entire current byte we
 		// need to load the next one
-		if e.NumBits() > 0 && bitsRead == 8 {
+		if enc.Size > 0 && bitsRead == 8 {
 			b = next()
 			bitsRead = 0
 		}
 
-		ee, v, c := e(b, bitsRead)
-		m[ee] = v
-		bitsRead += c
+		if enc.Implicit {
+			m[enc.Field] = enc.Value
+			continue
+		}
+
+		bitVal := int(readBits(b, bitsRead, enc.Size))
+		if enc.Field == BitField_LiteralBits {
+			_assert(bitVal == enc.Value)
+			m[enc.Field] = enc.Value
+		} else {
+			m[enc.Field] = bitVal
+		}
+
+		bitsRead += enc.Size
 	}
 
 	// We should always end on a byte boundary when all encodings have been applied
@@ -178,13 +181,14 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 		operand2 interface{}
 	)
 
-	mod := m["MOD"]
-	reg := m["REG"]
-	rm := m["RM"]
-	w := m["W"]
+	mod := m[BitField_MOD]
+	reg, hasRegister := m[BitField_REG]
+	rm := m[BitField_RM]
+	w := m[BitField_W]
+	d := m[BitField_D]
 
-	hasData := mod != 0b11 && m["DATA"] != 0
-	hasWideData := hasData && w != 0 && m["DATA_IF_W"] != 0
+	hasData := mod != 0b11 && m[BitField_DATA] != 0
+	hasWideData := hasData && w != 0 && m[BitField_DATA_IF_W] != 0
 
 	hasDisplacement := (mod == 0b01)
 	hasWideDisplacement := (mod == 0b10) || (mod == 0b00 && rm == 0b110)
@@ -203,7 +207,7 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 		data = nexti8()
 	}
 
-	if reg != -1 {
+	if hasRegister {
 		operand1 = OperandRegister{Reg: parseRegister(reg, w)}
 	} else {
 		operand1 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
@@ -223,11 +227,13 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 		return Instr{}, fmt.Errorf("missing one or more operands")
 	}
 
-	var (
-		instr = Instr{OpCode: i.Match.Op, Size: nextByteIdx, Wide: w == 1}
-	)
+	instr := Instr{
+		OpCode: i.Match.Op,
+		Size:   nextByteIdx,
+		Wide:   w == 1,
+	}
 
-	if m["D"] == 1 {
+	if d == 1 {
 		instr.Operands[0] = operand1
 		instr.Operands[1] = operand2
 	} else {
@@ -236,6 +242,13 @@ func parseInstruction(bytes []byte, i Instruction) (Instr, error) {
 	}
 
 	return instr, nil
+}
+
+func readBits(b byte, at int, count int) byte {
+	_assert(at+count <= 8)
+	b = b >> (8 - at - count)
+	b &= ^(0b1111_1111 << count)
+	return b
 }
 
 func parseRegister(r int, w int) Reg {
@@ -255,6 +268,7 @@ func parseAddressCalculation(rm int) AddressCalculation {
 		ADDRESS_CALCULATION_BP,
 		ADDRESS_CALCULATION_BX,
 	}
+
 	_assert(rm < len(calcs))
 	return calcs[rm]
 }

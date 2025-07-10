@@ -21,7 +21,7 @@ func TestRead(t *testing.T) {
 	for _, tc := range tcs {
 		t.Run(tc.name, func(t *testing.T) {
 			b := byte(0b11011001)
-			assert.Equal(t, tc.expected, read(b, tc.start, tc.count))
+			assert.Equal(t, tc.expected, readBits(b, tc.start, tc.count))
 		})
 	}
 

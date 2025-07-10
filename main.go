@@ -82,7 +82,7 @@ func main() {
 	if false {
 		file = "debug/scratchpad"
 	} else {
-		file = TestFiles[3]
+		file = TestFiles[0]
 	}
 
 	bytes, err := os.ReadFile(file)
