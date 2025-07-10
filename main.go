@@ -43,6 +43,30 @@ const (
 	REG_DI
 )
 
+type OperandMemory struct {
+	Address      AddressCalculation
+	Displacement int
+}
+
+type AddressCalculation int
+
+const (
+	ADDRESS_CALCULATION_BX_SI AddressCalculation = iota
+	ADDRESS_CALCULATION_BX_DI
+	ADDRESS_CALCULATION_BP_SI
+	ADDRESS_CALCULATION_BP_DI
+	ADDRESS_CALCULATION_SI
+	ADDRESS_CALCULATION_DI
+	ADDRESS_CALCULATION_BP
+	ADDRESS_CALCULATION_BX
+
+	ADDRESS_CALCULATION_DIRECT_ADDRESS
+)
+
+type OperandImmediate struct {
+	Data int
+}
+
 var TestFiles = []string{
 	"listings/part_1/listing_0037_single_register_mov",
 	"listings/part_1/listing_0038_many_register_mov",
@@ -58,7 +82,10 @@ func main() {
 	bytes, err := os.ReadFile(file)
 	_fatal(err)
 
-	instructions := parseInstructions(bytes)
+	instructions, err := parseInstructions(bytes)
+	if err != nil {
+		fmt.Printf("ERROR: %s\n", err)
+	}
 
 	printHeader(os.Stdout, file, instructions)
 	printInstructions(os.Stdout, instructions)

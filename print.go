@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 )
 
@@ -59,9 +60,49 @@ func operandToString(operand interface{}) (string, error) {
 	switch o := operand.(type) {
 	case OperandRegister:
 		return registerToString(o.Reg), nil
+	case OperandImmediate:
+		return immediateToString(o.Data), nil
+	case OperandMemory:
+		return addressCalculationToString(o.Address, o.Displacement), nil
 	}
 
 	return "", fmt.Errorf("unsupported operand: %T", operand)
+}
+
+func immediateToString(data int) string {
+	return strconv.Itoa(data)
+}
+
+func addressCalculationToString(calc AddressCalculation, displacement int) string {
+	var s string
+	switch calc {
+	case ADDRESS_CALCULATION_BX_SI:
+		s = "bx + si"
+	case ADDRESS_CALCULATION_BX_DI:
+		s = "bx + di"
+	case ADDRESS_CALCULATION_BP_SI:
+		s = "bp + si"
+	case ADDRESS_CALCULATION_BP_DI:
+		s = "bp + di"
+	case ADDRESS_CALCULATION_SI:
+		s = "si"
+	case ADDRESS_CALCULATION_BP:
+		s = "bp"
+	case ADDRESS_CALCULATION_BX:
+		s = "bx"
+	default:
+		_assert(false) // Unreachable
+	}
+
+	if displacement == 0 {
+		return fmt.Sprintf("[%s]", s)
+	}
+
+	if displacement < 0 {
+		return fmt.Sprintf("[%s - %d]", s, displacement*-1)
+	}
+
+	return fmt.Sprintf("[%s + %d]", s, displacement)
 }
 
 func registerToString(r Reg) string {

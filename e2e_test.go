@@ -18,6 +18,7 @@ func TestE2E(t *testing.T) {
 	}{
 		{InputFile: TestFiles[0], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[0])},
 		{InputFile: TestFiles[1], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[1])},
+		{InputFile: TestFiles[2], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[2])},
 	}
 
 	parse := func(input string) []string {
@@ -49,7 +50,9 @@ func TestE2E(t *testing.T) {
 			{
 				b, err := os.ReadFile(tc.InputFile)
 				assert.NoError(t, err)
-				instructions := parseInstructions(b)
+
+				instructions, err := parseInstructions(b)
+				assert.NoError(t, err)
 
 				w := new(bytes.Buffer)
 				printInstructions(w, instructions)
