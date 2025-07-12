@@ -70,22 +70,12 @@ type OperandImmediate struct {
 	Data int
 }
 
-var TestFiles = []string{
-	"listings/part_1/listing_0037_single_register_mov",
-	"listings/part_1/listing_0038_many_register_mov",
-	"listings/part_1/listing_0039_more_movs",
-	"listings/part_1/listing_0040_challenge_movs",
-	"listings/part_1/listing_0041_add_sub_cmp_jnz",
-	"listings/part_1/listing_0042_completionist_decode",
-}
-
 func main() {
-	var file string
-	if false {
-		file = "debug/scratchpad"
-	} else {
-		file = TestFiles[4]
+	if len(os.Args) < 2 {
+		fmt.Printf("Incorrect usage: Missing <filename>\n")
+		return
 	}
+	file := os.Args[1]
 
 	bytes, err := os.ReadFile(file)
 	_fatal(err)
@@ -93,7 +83,7 @@ func main() {
 
 	instructions, err := parseInstructions(bytes)
 	if err != nil {
-		fmt.Printf("ERROR: %s\n", err)
+		fmt.Printf("[ERROR]: %s\n", err)
 	}
 
 	printHeader(os.Stdout, file, instructions)

@@ -12,14 +12,13 @@ import (
 )
 
 func TestE2E(t *testing.T) {
-	tcs := []struct {
-		InputFile    string
-		ExpectedFile string
-	}{
-		{InputFile: TestFiles[0], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[0])},
-		{InputFile: TestFiles[1], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[1])},
-		{InputFile: TestFiles[2], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[2])},
-		{InputFile: TestFiles[3], ExpectedFile: fmt.Sprintf("%s.asm", TestFiles[3])},
+	files := []string{
+		"listings/part_1/listing_0037_single_register_mov",
+		"listings/part_1/listing_0038_many_register_mov",
+		"listings/part_1/listing_0039_more_movs",
+		"listings/part_1/listing_0040_challenge_movs",
+		"listings/part_1/listing_0041_add_sub_cmp_jnz",
+		"listings/part_1/listing_0042_completionist_decode",
 	}
 
 	parse := func(input string) []string {
@@ -38,22 +37,22 @@ func TestE2E(t *testing.T) {
 		return output
 	}
 
-	for _, tc := range tcs {
-		t.Run(tc.InputFile, func(t *testing.T) {
+	for _, file := range files {
+		t.Run(file, func(t *testing.T) {
 			var expected []string
 			{
-				bb, err := os.ReadFile(tc.ExpectedFile)
-				assert.NoError(t, err)
+				bb, err := os.ReadFile(fmt.Sprintf("%s.asm", file))
+				require.NoError(t, err)
 				expected = parse(string(bb))
 			}
 
 			var actual []string
 			{
-				b, err := os.ReadFile(tc.InputFile)
-				assert.NoError(t, err)
+				b, err := os.ReadFile(file)
+				require.NoError(t, err)
 
 				instructions, err := parseInstructions(b)
-				assert.NoError(t, err)
+				require.NoError(t, err)
 
 				w := new(bytes.Buffer)
 				printInstructions(w, instructions)
