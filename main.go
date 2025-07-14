@@ -19,6 +19,7 @@ const (
 	OP_MOV = iota
 	OP_ADD
 	OP_SUB
+	OP_CMP
 )
 
 type OperandRegister struct {

@@ -88,6 +88,13 @@ var InstructionSet = []Instruction{
 	NewInstructionEncoding(OP_SUB, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b101, 3), RM, DATA, DATA_IF_W),
 	// Sub Immediate to accumulator
 	NewInstructionEncoding(OP_SUB, LIT(0b0010110, 7), IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
+
+	// Cmp Register/Memory with register to either
+	NewInstructionEncoding(OP_CMP, LIT(0b001110, 6), D, W, MOD, REG, RM),
+	// Cmp Immediate with register/memory
+	NewInstructionEncoding(OP_CMP, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b111, 3), RM, DATA, DATA_IF_W),
+	// Cmp Immediate with accumulator
+	NewInstructionEncoding(OP_CMP, LIT(0b0011110, 7), IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
 }
 
 func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {
@@ -119,7 +126,7 @@ func parseInstructions(bytes []byte) ([]Instr, error) {
 		}
 
 		if !matched {
-			return instructions, fmt.Errorf("unsupported instruction byte: %b", bytes[0])
+			return instructions, fmt.Errorf("unsupported instruction byte: %08b", bytes[0])
 		}
 	}
 
@@ -234,6 +241,8 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 			// If this is register to register mode, but we don't have reg, the register must be
 			// in the rm, which becomes operand 1, and operand 2 is an immediate
 			operand1 = OperandRegister{Reg: parseRegister(rm, w)}
+		} else if mod == 0b00 && rm == 0b110 {
+			operand1 = OperandMemory{Address: ADDRESS_CALCULATION_DIRECT_ADDRESS, Displacement: displacement}
 		} else {
 			// Operand 1 is an address
 			operand1 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
