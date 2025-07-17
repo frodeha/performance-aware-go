@@ -203,8 +203,8 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 		_debug("parsed encoding parts: %+v\n", bitFields)
 
 		var (
-			operand1 interface{}
-			operand2 interface{}
+			operand1 any
+			operand2 any
 		)
 
 		mod := bitFields[BitField_MOD]
@@ -214,48 +214,64 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 		d := bitFields[BitField_D]
 		s := bitFields[BitField_S]
 
-		hasData := bitFields[BitField_DATA] != 0
-		hasWideData := hasData && w != 0 && bitFields[BitField_DATA_IF_W] != 0 && s == 0
+		isRegisterMode := mod == 0b11
+		isMemoryMode := mod == 0b01 || mod == 0b10 || mod == 0b00
+		isDirectAddressMode := (mod == 0b00 && rm == 0b110)
 
-		hasDisplacement := (mod == 0b01)
-		hasWideDisplacement := (mod == 0b10) || (mod == 0b00 && rm == 0b110)
+		hasShortData := bitFields[BitField_DATA] != 0
+		hasWideData := hasShortData && w != 0 && bitFields[BitField_DATA_IF_W] != 0 && s == 0
+		hasData := hasShortData || hasWideData
+		hasShortDisplacement := (mod == 0b01)
+		hasWideDisplacement := (mod == 0b10) || isDirectAddressMode
 
 		var displacement int
 		if hasWideDisplacement {
 			displacement = nexti16()
-		} else if hasDisplacement {
+		} else if hasShortDisplacement {
 			displacement = nexti8()
 		}
 
 		var data int
 		if hasWideData {
 			data = nexti16()
-		} else if hasData {
+		} else if hasShortData {
 			data = nexti8()
 		}
 
-		if hasRegister {
-			// If there's a register, that becomes operand 1 always
+		// Resolve `Operand 1`
+		if isRegisterMode || hasRegister {
+			// If we're parsing an instruction in register mode (mod == 11), we always use reg as operand1
 			operand1 = OperandRegister{Reg: parseRegister(reg, w)}
-		} else if !hasRegister && mod == 0b11 {
-			// If this is register to register mode, but we don't have reg, the register must be
-			// in the rm, which becomes operand 1, and operand 2 is an immediate
-			operand1 = OperandRegister{Reg: parseRegister(rm, w)}
-		} else if mod == 0b00 && rm == 0b110 {
+		} else if isDirectAddressMode {
+			// If we don't have a register, but we're parsing an instruction with `direct address mode` (mod == 00 && rm == 110),
+			// we use a direct address calculation as operand 1
 			operand1 = OperandMemory{Address: ADDRESS_CALCULATION_DIRECT_ADDRESS, Displacement: displacement}
-		} else {
-			// Operand 1 is an address
+		} else if isMemoryMode {
+			// If we're not in register mode, have no register, and are not in direct address mode, we should
+			// be in memory mode (mod == 00 | mod == 01 | mod == 10) and we use the address calculation
+			// from `rm` and a potential displacement (if mod == 01 | mod == 10) as operand1
 			operand1 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
 		}
 
-		if hasData {
-			operand2 = OperandImmediate{Data: data}
-		} else if mod == 0b11 && !hasData {
+		// Resolve `Operand 2`
+		if isRegisterMode {
+			// If we're parsing an instruction in register mode (mod == 11), the second register is in `rm`
 			operand2 = OperandRegister{Reg: parseRegister(rm, w)}
-		} else if mod == 0b00 && rm == 0b110 {
+		} else if hasRegister && isDirectAddressMode {
+			// If we have a register while in `direct address mode` (mod == 00 && rm == 110), we use the
+			// direct address calculation parsed from `rm` as operand 2
 			operand2 = OperandMemory{Address: ADDRESS_CALCULATION_DIRECT_ADDRESS, Displacement: displacement}
-		} else {
+		} else if hasData {
+			// If we have data, this is an immediate value (a constant) and should be used as operand 2
+			operand2 = OperandImmediate{Data: data}
+		} else if hasRegister && isMemoryMode {
+			// If we are parsing an instruction with with memory mode (mod == 00 | mod == 01 | mod == 10) and we have a register
+			// we use the address calculation from `rm` as the operand 2
 			operand2 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
+		} else {
+			// Lastly, it's possible that there is no second operand. Certain instructions (like jump instructions)
+			// only have one operand (operand 1)
+			operand2 = OperandNone{}
 		}
 
 		_assert(operand1 != nil, "missing operand 1")

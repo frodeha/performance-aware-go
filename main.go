@@ -71,6 +71,9 @@ type OperandImmediate struct {
 	Data int
 }
 
+type OperandNone struct {
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Printf("Incorrect usage: Missing <filename>\n")
