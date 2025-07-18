@@ -239,23 +239,28 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 		}
 
 		// Resolve `Operand 1`
-		if isRegisterMode || hasRegister {
-			// If we're parsing an instruction in register mode (mod == 11), we always use reg as operand1
+		if hasRegister {
+			// If we have a register we parse that as operand 1
 			operand1 = OperandRegister{Reg: parseRegister(reg, w)}
+		} else if isRegisterMode && !hasRegister {
+			// If we are in register mode, but have no register the register is encoded in `rm`
+			// and we use that as operand 1 :shrug:
+			operand1 = OperandRegister{Reg: parseRegister(rm, w)}
 		} else if isDirectAddressMode {
 			// If we don't have a register, but we're parsing an instruction with `direct address mode` (mod == 00 && rm == 110),
 			// we use a direct address calculation as operand 1
 			operand1 = OperandMemory{Address: ADDRESS_CALCULATION_DIRECT_ADDRESS, Displacement: displacement}
-		} else if isMemoryMode {
-			// If we're not in register mode, have no register, and are not in direct address mode, we should
-			// be in memory mode (mod == 00 | mod == 01 | mod == 10) and we use the address calculation
-			// from `rm` and a potential displacement (if mod == 01 | mod == 10) as operand1
+		} else {
+			// If we have no register, and are not in direct address mode, we use the address calculation
+			// from `rm` and a potential displacement (if mod == 01 || mod == 10) as operand 1 as there's
+			// nothing else it can be :shrug:
 			operand1 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
 		}
 
 		// Resolve `Operand 2`
-		if isRegisterMode {
-			// If we're parsing an instruction in register mode (mod == 11), the second register is in `rm`
+		if isRegisterMode && hasRegister {
+			// If we're parsing an instruction in register mode (mod == 11), the second register is in `rm` and
+			// we use that as operand 2
 			operand2 = OperandRegister{Reg: parseRegister(rm, w)}
 		} else if hasRegister && isDirectAddressMode {
 			// If we have a register while in `direct address mode` (mod == 00 && rm == 110), we use the
@@ -265,7 +270,7 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 			// If we have data, this is an immediate value (a constant) and should be used as operand 2
 			operand2 = OperandImmediate{Data: data}
 		} else if hasRegister && isMemoryMode {
-			// If we are parsing an instruction with with memory mode (mod == 00 | mod == 01 | mod == 10) and we have a register
+			// If we are parsing an instruction with with memory mode (mod == 00 || mod == 01 || mod == 10) and we have a register
 			// we use the address calculation from `rm` as the operand 2
 			operand2 = OperandMemory{Address: parseAddressCalculation(rm), Displacement: displacement}
 		} else {
