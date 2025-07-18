@@ -80,21 +80,21 @@ var InstructionSet = []Instruction{
 	// Add Immediate to register/memory
 	NewInstructionEncoding(OP_ADD, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b000, 3), RM, DATA, DATA_IF_W),
 	// Add Immediate to accumulator
-	NewInstructionEncoding(OP_ADD, LIT(0b0000010, 7), IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
+	NewInstructionEncoding(OP_ADD, LIT(0b0000010, 7), IMPL_D(1), W, IMPL_MOD(00), IMPL_REG(0b000), DATA, DATA_IF_W),
 
 	// Sub Register/Memory with register to either
 	NewInstructionEncoding(OP_SUB, LIT(0b001010, 6), D, W, MOD, REG, RM),
 	// Sub Immediate to register/memory
 	NewInstructionEncoding(OP_SUB, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b101, 3), RM, DATA, DATA_IF_W),
 	// Sub Immediate to accumulator
-	NewInstructionEncoding(OP_SUB, LIT(0b0010110, 7), IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
+	NewInstructionEncoding(OP_SUB, LIT(0b0010110, 7), IMPL_D(1), W, IMPL_MOD(0b00), IMPL_REG(0b000), DATA, DATA_IF_W),
 
 	// Cmp Register/Memory with register to either
 	NewInstructionEncoding(OP_CMP, LIT(0b001110, 6), D, W, MOD, REG, RM),
 	// Cmp Immediate with register/memory
 	NewInstructionEncoding(OP_CMP, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b111, 3), RM, DATA, DATA_IF_W),
 	// Cmp Immediate with accumulator
-	NewInstructionEncoding(OP_CMP, LIT(0b0011110, 7), IMPL_D(1), W, IMPL_MOD(0b11), IMPL_REG(0b000), DATA, DATA_IF_W),
+	NewInstructionEncoding(OP_CMP, LIT(0b0011110, 7), IMPL_D(1), W, IMPL_MOD(0b00), IMPL_REG(0b000), DATA, DATA_IF_W),
 }
 
 func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {
