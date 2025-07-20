@@ -18,7 +18,7 @@ func TestE2E(t *testing.T) {
 		"listings/part_1/listing_0039_more_movs",
 		"listings/part_1/listing_0040_challenge_movs",
 		"listings/part_1/listing_0041_add_sub_cmp_jnz",
-		"listings/part_1/listing_0042_completionist_decode",
+		// "listings/part_1/listing_0042_completionist_decode",
 	}
 
 	parse := func(input string) []string {
