@@ -59,6 +59,8 @@ var (
 	DATA      = NewImplicitBitEncoding(BitField_DATA, 1)
 	DATA_IF_W = NewImplicitBitEncoding(BitField_DATA_IF_W, 1)
 
+	IP_DISP_8 = NewImplicitBitEncoding(BitField_IP_DISP, 8)
+
 	LIT = func(value int, size int) BitEncoding { return BitEncoding{BitField_LIT, false, size, value} }
 )
 
@@ -112,50 +114,50 @@ var InstructionSet = []Instruction{
 	//
 
 	// Jump on equal/zero
-	NewInstructionEncoding(OP_JE, LIT(0b01110100, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JE, LIT(0b01110100, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on less/not greater or equal
-	NewInstructionEncoding(OP_JL, LIT(0b01111100, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JL, LIT(0b01111100, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on less or equal/not greater
-	NewInstructionEncoding(OP_JLE, LIT(0b01111110, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JLE, LIT(0b01111110, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on below/not above or equal
-	NewInstructionEncoding(OP_JB, LIT(0b01110010, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JB, LIT(0b01110010, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on below or equal/not above
-	NewInstructionEncoding(OP_JBE, LIT(0b01110110, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JBE, LIT(0b01110110, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on parity/parity even
-	NewInstructionEncoding(OP_JP, LIT(0b01111010, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JP, LIT(0b01111010, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on overflow
-	NewInstructionEncoding(OP_JO, LIT(0b01110000, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JO, LIT(0b01110000, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on sign
-	NewInstructionEncoding(OP_JS, LIT(0b01111000, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JS, LIT(0b01111000, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on not equal/not zero
-	NewInstructionEncoding(OP_JNE, LIT(0b01110101, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JNE, LIT(0b01110101, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on not less/greater or equal
-	NewInstructionEncoding(OP_JNL, LIT(0b01111101, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JNL, LIT(0b01111101, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on not less or equal/greater
-	NewInstructionEncoding(OP_JG, LIT(0b01111111, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JG, LIT(0b01111111, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on not below/above or equal
-	NewInstructionEncoding(OP_JNB, LIT(0b01110011, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JNB, LIT(0b01110011, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on not below or equal/above
-	NewInstructionEncoding(OP_JA, LIT(0b01110111, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JA, LIT(0b01110111, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on not par/par odd
-	NewInstructionEncoding(OP_JNP, LIT(0b01111011, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JNP, LIT(0b01111011, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on not overflow
-	NewInstructionEncoding(OP_JNO, LIT(0b01110001, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JNO, LIT(0b01110001, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on not overflow
-	NewInstructionEncoding(OP_JNS, LIT(0b01111001, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JNS, LIT(0b01111001, 8), IMPL_D(1), IP_DISP_8),
 
 	//
 	// Loops
 	//
 
 	// Loop CX times
-	NewInstructionEncoding(OP_LOOP, LIT(0b1110_0010, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_LOOP, LIT(0b1110_0010, 8), IMPL_D(1), IP_DISP_8),
 	// Loop while zero/equal
-	NewInstructionEncoding(OP_LOOPZ, LIT(0b1110_0001, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_LOOPZ, LIT(0b1110_0001, 8), IMPL_D(1), IP_DISP_8),
 	// Loop while not zero/equal
-	NewInstructionEncoding(OP_LOOPNZ, LIT(0b1110_0000, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_LOOPNZ, LIT(0b1110_0000, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on CX zero
-	NewInstructionEncoding(OP_JCXZ, LIT(0b11100011, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	NewInstructionEncoding(OP_JCXZ, LIT(0b11100011, 8), IMPL_D(1), IP_DISP_8),
 }
 
 func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {
