@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"time"
 )
 
@@ -21,10 +22,6 @@ type context struct {
 	size int
 	// The instruction is wide (e.g 16 bit data / displacement)
 	wide bool
-	// The dest operand is an address, a potential displacement
-	// should be annotated with a size modifier (`byte` or `word`)
-	// depending on `wide`
-	destIsAddr bool
 }
 
 func printHeader(out io.Writer, filename string, instructions []Instr) {
@@ -45,7 +42,6 @@ func printHeader(out io.Writer, filename string, instructions []Instr) {
 	fmt.Fprintf(out, ";\n")
 	fmt.Fprintf(out, "; ==============================================================\n")
 	fmt.Fprintf(out, "\n")
-
 }
 
 func printInstructions(out io.Writer, instructions []Instr) {
@@ -67,9 +63,11 @@ func printInstructions(out io.Writer, instructions []Instr) {
 		// Update the printing context with information from current instruction
 		ctx.size = i.Size
 		ctx.wide = i.Wide
-		_, ctx.destIsAddr = i.Operands[0].(OperandMemory)
 
 		code, err := opCodeToString(ctx, i.OpCode)
+		_fatal(err)
+
+		size, err := instructionToSizeSpecifier(ctx, i)
 		_fatal(err)
 
 		op1, err := operandToString(ctx, i.Operands[0])
@@ -78,16 +76,23 @@ func printInstructions(out io.Writer, instructions []Instr) {
 		op2, err := operandToString(ctx, i.Operands[1])
 		_fatal(err)
 
-		// Some commands don't have an op2 (e.g they are OperandNone)
-		if op2 == "" {
-			fmt.Fprintf(out, "%s %s\n", code, op1)
-		} else {
-			fmt.Fprintf(out, "%s %s, %s\n", code, op1, op2)
-		}
-
+		write(out, code, size, op1, op2)
 		ctx.ip += i.Size // Advance the instruction pointer
 	}
 
+	fmt.Fprintf(out, "\n")
+}
+
+func write(out io.Writer, code, size, op1, op2 string) {
+	fmt.Fprintf(out, "%s", code)
+	if size != "" {
+		fmt.Fprintf(out, " %s", size)
+	}
+
+	fmt.Fprintf(out, " %s", op1)
+	if op2 != "" {
+		fmt.Fprintf(out, ", %s", op2)
+	}
 	fmt.Fprintf(out, "\n")
 }
 
@@ -161,16 +166,8 @@ func operandToString(ctx context, operand interface{}) (string, error) {
 	return "", fmt.Errorf("unsupported operand: %T", operand)
 }
 
-func immediateToString(ctx context, data int) string {
-	if !ctx.destIsAddr {
-		return fmt.Sprintf("%d", data)
-	}
-
-	if ctx.wide {
-		return fmt.Sprintf("word %d", data)
-	} else {
-		return fmt.Sprintf("byte %d", data)
-	}
+func immediateToString(_ context, data int) string {
+	return strconv.Itoa(data)
 }
 
 func addressCalculationToString(ctx context, calc AddressCalculation, displacement int) string {
@@ -256,6 +253,27 @@ func registerToString(_ context, r Reg) string {
 	// Unreachable
 	_assert(false, "unreachable codepath triggered") // Unreachable
 	return ""
+}
+
+func instructionToSizeSpecifier(ctx context, i Instr) (string, error) {
+	op1, op1IsMemory := i.Operands[0].(OperandMemory)
+	_, op2IsMemory := i.Operands[1].(OperandMemory)
+	_, op2IsImmediate := i.Operands[1].(OperandImmediate)
+	_, op2IsNone := i.Operands[1].(OperandNone)
+
+	if !op1IsMemory || op1.Address == ADDRESS_CALCULATION_IP_DISP {
+		return "", nil
+	}
+
+	if !op2IsMemory && !op2IsImmediate && !op2IsNone {
+		return "", nil
+	}
+
+	if ctx.wide {
+		return "word", nil
+	} else {
+		return "byte", nil
+	}
 }
 
 func generateLabels(instructions []Instr) map[int]string {
