@@ -3,8 +3,29 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"time"
 )
+
+type context struct {
+	// Program context with information relating to the entire assembly program
+	//
+	// The instruction pointer counting counting in bytes
+	ip int
+	// All labels to be used by all instructions
+	labels map[int]string
+
+	// Instruction context with information relating to the instruction being printed
+	//
+	// The size of the instruction in bytes
+	size int
+	// The instruction is wide (e.g 16 bit data / displacement)
+	wide bool
+	// The dest operand is an address, a potential displacement
+	// should be annotated with a size modifier (`byte` or `word`)
+	// depending on `wide`
+	destIsAddr bool
+}
 
 func printHeader(out io.Writer, filename string, instructions []Instr) {
 	var bytes int
@@ -28,26 +49,49 @@ func printHeader(out io.Writer, filename string, instructions []Instr) {
 }
 
 func printInstructions(out io.Writer, instructions []Instr) {
+	ctx := context{
+		ip:     0,
+		labels: generateLabels(instructions),
+	}
+
 	fmt.Fprintf(out, "bits 16\n")
 	fmt.Fprintf(out, "\n")
 
 	for _, i := range instructions {
-		code, err := opCodeToString(i.OpCode)
+		// Print a label if the program expects to reference
+		// this instruction at some point
+		if label, ok := ctx.labels[ctx.ip]; ok {
+			fmt.Fprintf(out, "%s:\n", label)
+		}
+
+		// Update the printing context with information from current instruction
+		ctx.size = i.Size
+		ctx.wide = i.Wide
+		_, ctx.destIsAddr = i.Operands[0].(OperandMemory)
+
+		code, err := opCodeToString(ctx, i.OpCode)
 		_fatal(err)
 
-		op1, err := operandToString(i.Operands[0], i.Wide, false)
+		op1, err := operandToString(ctx, i.Operands[0])
 		_fatal(err)
 
-		_, destIsAddr := i.Operands[0].(OperandMemory)
-		op2, err := operandToString(i.Operands[1], i.Wide, destIsAddr)
+		op2, err := operandToString(ctx, i.Operands[1])
 		_fatal(err)
 
-		fmt.Fprintf(out, "%s %s, %s\n", code, op1, op2)
+		// Some commands don't have an op2 (e.g they are OperandNone)
+		if op2 == "" {
+			fmt.Fprintf(out, "%s %s\n", code, op1)
+		} else {
+			fmt.Fprintf(out, "%s %s, %s\n", code, op1, op2)
+		}
+
+		ctx.ip += i.Size // Advance the instruction pointer
 	}
+
 	fmt.Fprintf(out, "\n")
 }
 
-func opCodeToString(code OpCode) (string, error) {
+func opCodeToString(_ context, code OpCode) (string, error) {
 	switch code {
 	case OP_MOV:
 		return "mov", nil
@@ -57,39 +101,79 @@ func opCodeToString(code OpCode) (string, error) {
 		return "sub", nil
 	case OP_CMP:
 		return "cmp", nil
+	case OP_JE:
+		return "je", nil
+	case OP_JL:
+		return "jl", nil
+	case OP_JLE:
+		return "jle", nil
+	case OP_JB:
+		return "jb", nil
+	case OP_JBE:
+		return "jbe", nil
+	case OP_JP:
+		return "jp", nil
+	case OP_JO:
+		return "jo", nil
+	case OP_JS:
+		return "js", nil
+	case OP_JNE:
+		return "jne", nil
+	case OP_JNL:
+		return "jnl", nil
+	case OP_JG:
+		return "jg", nil
+	case OP_JNB:
+		return "jnb", nil
+	case OP_JA:
+		return "ja", nil
+	case OP_JNP:
+		return "jnp", nil
+	case OP_JNO:
+		return "jno", nil
+	case OP_JNS:
+		return "jns", nil
 	}
 
-	return "", fmt.Errorf("unsupported op code: %T", code)
+	return "", fmt.Errorf("unsupported op code: OpCode(%d)", code)
 }
 
-func operandToString(operand interface{}, wide bool, destIsAddr bool) (string, error) {
+func operandToString(ctx context, operand interface{}) (string, error) {
 	switch o := operand.(type) {
 	case OperandRegister:
-		return registerToString(o.Reg), nil
+		return registerToString(ctx, o.Reg), nil
 	case OperandImmediate:
-		return immediateToString(o.Data, wide, destIsAddr), nil
+		return immediateToString(ctx, o.Data), nil
 	case OperandMemory:
-		return addressCalculationToString(o.Address, o.Displacement), nil
+		return addressCalculationToString(ctx, o.Address, o.Displacement), nil
+	case OperandNone:
+		return "", nil
 	}
 
 	return "", fmt.Errorf("unsupported operand: %T", operand)
 }
 
-func immediateToString(data int, wide bool, destIsAddr bool) string {
-	if destIsAddr {
-		if wide {
-			return fmt.Sprintf("word %d", data)
-		} else {
-			return fmt.Sprintf("byte %d", data)
-		}
+func immediateToString(ctx context, data int) string {
+	if !ctx.destIsAddr {
+		return fmt.Sprintf("%d", data)
 	}
-	return fmt.Sprintf("%d", data)
 
+	if ctx.wide {
+		return fmt.Sprintf("word %d", data)
+	} else {
+		return fmt.Sprintf("byte %d", data)
+	}
 }
 
-func addressCalculationToString(calc AddressCalculation, displacement int) string {
+func addressCalculationToString(ctx context, calc AddressCalculation, displacement int) string {
 	if calc == ADDRESS_CALCULATION_DIRECT_ADDRESS {
 		return fmt.Sprintf("[%d]", displacement)
+	}
+
+	if calc == ADDRESS_CALCULATION_IP_DISP {
+		label, ok := ctx.labels[ctx.ip+ctx.size+displacement]
+		_assert(ok, "missing label at ip displacement")
+		return label
 	}
 
 	var s string
@@ -125,7 +209,7 @@ func addressCalculationToString(calc AddressCalculation, displacement int) strin
 	return fmt.Sprintf("[%s + %d]", s, displacement)
 }
 
-func registerToString(r Reg) string {
+func registerToString(_ context, r Reg) string {
 	switch r {
 	case REG_AL:
 		return "al"
@@ -164,4 +248,35 @@ func registerToString(r Reg) string {
 	// Unreachable
 	_assert(false, "unreachable codepath triggered") // Unreachable
 	return ""
+}
+
+func generateLabels(instructions []Instr) map[int]string {
+	var (
+		labelsAt []int
+		ip       int
+	)
+
+	for _, i := range instructions {
+		op, ok := i.Operands[0].(OperandMemory)
+		if !ok || op.Address != ADDRESS_CALCULATION_IP_DISP {
+			ip += i.Size
+			continue
+		}
+
+		labelAt := ip + i.Size + op.Displacement
+		_assert(labelAt >= 0, "attempted to create label with a negative ip value %d", labelAt)
+
+		if !slices.Contains(labelsAt, labelAt) {
+			labelsAt = append(labelsAt, labelAt)
+		}
+		ip += i.Size
+	}
+	slices.Sort(labelsAt)
+
+	labels := make(map[int]string, len(labelsAt))
+	for idx, labelAt := range labelsAt {
+		labels[labelAt] = fmt.Sprintf("label_%d", idx)
+	}
+
+	return labels
 }

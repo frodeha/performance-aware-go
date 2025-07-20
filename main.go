@@ -20,6 +20,22 @@ const (
 	OP_ADD
 	OP_SUB
 	OP_CMP
+	OP_JE
+	OP_JL
+	OP_JLE
+	OP_JB
+	OP_JBE
+	OP_JP
+	OP_JO
+	OP_JS
+	OP_JNE
+	OP_JNL
+	OP_JG
+	OP_JNB
+	OP_JA
+	OP_JNP
+	OP_JNO
+	OP_JNS
 )
 
 type OperandRegister struct {
@@ -65,6 +81,7 @@ const (
 	ADDRESS_CALCULATION_BX
 
 	ADDRESS_CALCULATION_DIRECT_ADDRESS
+	ADDRESS_CALCULATION_IP_DISP
 )
 
 type OperandImmediate struct {

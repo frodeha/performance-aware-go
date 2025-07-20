@@ -75,7 +75,7 @@ cmp bx, [bp]
 cmp cx, [bx + 2]
 cmp bh, [bp + si + 4]
 cmp di, [bp + di + 6]
-cmp [bx+si], bx
+cmp [bx + si], bx
 cmp [bp], bx
 cmp [bp], bx
 cmp [bx + 2], cx
@@ -91,31 +91,31 @@ cmp ax, 1000
 cmp al, -30
 cmp al, 9
 
-test_label0:
-jnz test_label1
-jnz test_label0
-test_label1:
-jnz test_label0
-jnz test_label1
+label_0:
+jne label_1
+jne label_0
+label_1:
+jne label_0
+jne label_1
 
-label:
-je label
-jl label
-jle label
-jb label
-jbe label
-jp label
-jo label
-js label
-jne label
-jnl label
-jg label
-jnb label
-ja label
-jnp label
-jno label
-jns label
-loop label
-loopz label
-loopnz label
-jcxz label
+label_2:
+je label_2
+jl label_2
+jle label_2
+jb label_2
+jbe label_2
+jp label_2
+jo label_2
+js label_2
+jne label_2
+jnl label_2
+jg label_2
+jnb label_2
+ja label_2
+jnp label_2
+jno label_2
+jns label_2
+loop label_2
+loopz label_2
+loopnz label_2
+jcxz label_2

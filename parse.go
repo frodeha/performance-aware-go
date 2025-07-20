@@ -19,8 +19,7 @@ const (
 	BitField_S
 	BitField_DATA
 	BitField_DATA_IF_W
-
-	BitField_LiteralBits
+	BitField_IP_DISP
 )
 
 type BitEncoding struct {
@@ -95,6 +94,39 @@ var InstructionSet = []Instruction{
 	NewInstructionEncoding(OP_CMP, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b111, 3), RM, DATA, DATA_IF_W),
 	// Cmp Immediate with accumulator
 	NewInstructionEncoding(OP_CMP, LIT(0b0011110, 7), IMPL_D(1), W, IMPL_MOD(0b00), IMPL_REG(0b000), DATA, DATA_IF_W),
+
+	// Jump on equal/zero
+	NewInstructionEncoding(OP_JE, LIT(0b01110100, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on less/not greater or equal
+	NewInstructionEncoding(OP_JL, LIT(0b01111100, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on less or equal/not greater
+	NewInstructionEncoding(OP_JLE, LIT(0b01111110, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on below/not above or equal
+	NewInstructionEncoding(OP_JB, LIT(0b01110010, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on below or equal/not above
+	NewInstructionEncoding(OP_JBE, LIT(0b01110110, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on parity/parity even
+	NewInstructionEncoding(OP_JP, LIT(0b01111010, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on overflow
+	NewInstructionEncoding(OP_JO, LIT(0b01110000, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on sign
+	NewInstructionEncoding(OP_JS, LIT(0b01111000, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on not equal/not zero
+	NewInstructionEncoding(OP_JNE, LIT(0b01110101, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on not less/greater or equal
+	NewInstructionEncoding(OP_JNL, LIT(0b01111101, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on not less or equal/greater
+	NewInstructionEncoding(OP_JG, LIT(0b01111111, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on not below/above or equal
+	NewInstructionEncoding(OP_JNB, LIT(0b01110011, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on not below or equal/above
+	NewInstructionEncoding(OP_JA, LIT(0b01110111, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on not par/par odd
+	NewInstructionEncoding(OP_JNP, LIT(0b01111011, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on not overflow
+	NewInstructionEncoding(OP_JNO, LIT(0b01110001, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on not overflow
+	NewInstructionEncoding(OP_JNS, LIT(0b01111001, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
 }
 
 func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {
@@ -207,22 +239,24 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 			operand2 any
 		)
 
-		mod := bitFields[BitField_MOD]
+		mod, hasMod := bitFields[BitField_MOD]
 		reg, hasRegister := bitFields[BitField_REG]
 		rm := bitFields[BitField_RM]
 		w := bitFields[BitField_W]
 		d := bitFields[BitField_D]
 		s := bitFields[BitField_S]
 
-		isRegisterMode := mod == 0b11
-		isMemoryMode := mod == 0b01 || mod == 0b10 || mod == 0b00
+		isRegisterMode := hasMod && mod == 0b11
+		isMemoryMode := hasMod && (mod == 0b01 || mod == 0b10 || mod == 0b00)
 		isDirectAddressMode := (mod == 0b00 && rm == 0b110)
 
 		hasShortData := bitFields[BitField_DATA] != 0
 		hasWideData := hasShortData && w != 0 && bitFields[BitField_DATA_IF_W] != 0 && s == 0
 		hasData := hasShortData || hasWideData
-		hasShortDisplacement := (mod == 0b01)
+
+		hasShortDisplacement := (mod == 0b01) || bitFields[BitField_IP_DISP] != 0
 		hasWideDisplacement := (mod == 0b10) || isDirectAddressMode
+		hasDisplacement := hasShortDisplacement || hasWideDisplacement
 
 		var displacement int
 		if hasWideDisplacement {
@@ -246,6 +280,8 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 			// If we are in register mode, but have no register the register is encoded in `rm`
 			// and we use that as operand 1 :shrug:
 			operand1 = OperandRegister{Reg: parseRegister(rm, w)}
+		} else if hasDisplacement && !hasMod {
+			operand1 = OperandMemory{Address: ADDRESS_CALCULATION_IP_DISP, Displacement: displacement}
 		} else if isDirectAddressMode {
 			// If we don't have a register, but we're parsing an instruction with `direct address mode` (mod == 00 && rm == 110),
 			// we use a direct address calculation as operand 1
