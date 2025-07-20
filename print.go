@@ -133,6 +133,14 @@ func opCodeToString(_ context, code OpCode) (string, error) {
 		return "jno", nil
 	case OP_JNS:
 		return "jns", nil
+	case OP_LOOP:
+		return "loop", nil
+	case OP_LOOPZ:
+		return "loopz", nil
+	case OP_LOOPNZ:
+		return "loopnz", nil
+	case OP_JCXZ:
+		return "jcxz", nil
 	}
 
 	return "", fmt.Errorf("unsupported op code: OpCode(%d)", code)

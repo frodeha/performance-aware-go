@@ -36,6 +36,10 @@ const (
 	OP_JNP
 	OP_JNO
 	OP_JNS
+	OP_JCXZ
+	OP_LOOP
+	OP_LOOPZ
+	OP_LOOPNZ
 )
 
 type OperandRegister struct {

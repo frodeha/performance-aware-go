@@ -63,6 +63,10 @@ var (
 )
 
 var InstructionSet = []Instruction{
+	//
+	// Moves
+	//
+
 	// Move Register/Memory to/from register
 	NewInstructionEncoding(OP_MOV, LIT(0b100010, 6), D, W, MOD, REG, RM),
 	// Move Immediate to register/memory
@@ -74,12 +78,20 @@ var InstructionSet = []Instruction{
 	// Move Accumulator to memory
 	NewInstructionEncoding(OP_MOV, LIT(0b1010001, 7), IMPL_D(0), W, IMPL_MOD(0b00), IMPL_REG(0b000), IMPL_RM(0b110)),
 
+	//
+	// Additions
+	//
+
 	// Add Register/Memory with register to either
 	NewInstructionEncoding(OP_ADD, LIT(0b000000, 6), D, W, MOD, REG, RM),
 	// Add Immediate to register/memory
 	NewInstructionEncoding(OP_ADD, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b000, 3), RM, DATA, DATA_IF_W),
 	// Add Immediate to accumulator
 	NewInstructionEncoding(OP_ADD, LIT(0b0000010, 7), IMPL_D(1), W, IMPL_MOD(00), IMPL_REG(0b000), DATA, DATA_IF_W),
+
+	//
+	// Subtractions
+	//
 
 	// Sub Register/Memory with register to either
 	NewInstructionEncoding(OP_SUB, LIT(0b001010, 6), D, W, MOD, REG, RM),
@@ -94,6 +106,10 @@ var InstructionSet = []Instruction{
 	NewInstructionEncoding(OP_CMP, LIT(0b100000, 6), IMPL_D(1), S, W, MOD, LIT(0b111, 3), RM, DATA, DATA_IF_W),
 	// Cmp Immediate with accumulator
 	NewInstructionEncoding(OP_CMP, LIT(0b0011110, 7), IMPL_D(1), W, IMPL_MOD(0b00), IMPL_REG(0b000), DATA, DATA_IF_W),
+
+	//
+	//Jumps
+	//
 
 	// Jump on equal/zero
 	NewInstructionEncoding(OP_JE, LIT(0b01110100, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
@@ -127,6 +143,19 @@ var InstructionSet = []Instruction{
 	NewInstructionEncoding(OP_JNO, LIT(0b01110001, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
 	// Jump on not overflow
 	NewInstructionEncoding(OP_JNS, LIT(0b01111001, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+
+	//
+	// Loops
+	//
+
+	// Loop CX times
+	NewInstructionEncoding(OP_LOOP, LIT(0b1110_0010, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Loop while zero/equal
+	NewInstructionEncoding(OP_LOOPZ, LIT(0b1110_0001, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Loop while not zero/equal
+	NewInstructionEncoding(OP_LOOPNZ, LIT(0b1110_0000, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
+	// Jump on CX zero
+	NewInstructionEncoding(OP_JCXZ, LIT(0b11100011, 8), IMPL_D(1), NewImplicitBitEncoding(BitField_IP_DISP, 8)),
 }
 
 func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {
