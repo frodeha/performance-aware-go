@@ -40,6 +40,7 @@ const (
 	OP_LOOP
 	OP_LOOPZ
 	OP_LOOPNZ
+	OP_PUSH
 )
 
 type OperandRegister struct {
@@ -65,6 +66,11 @@ const (
 	REG_BP
 	REG_SI
 	REG_DI
+
+	REG_SEGMENT_CS
+	REG_SEGMENT_DS
+	REG_SEGMENT_SS
+	REG_SEGMENT_ES
 )
 
 type OperandMemory struct {

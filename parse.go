@@ -15,6 +15,7 @@ const (
 	BitField_W
 	BitField_MOD
 	BitField_REG
+	BitField_SEG_REG
 	BitField_RM
 	BitField_S
 	BitField_DATA
@@ -52,6 +53,7 @@ var (
 	S   = NewBitEncoding(BitField_S, 1)
 
 	IMPL_D   = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_D, value) }
+	IMPL_W   = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_W, value) }
 	IMPL_REG = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_REG, value) }
 	IMPL_MOD = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_MOD, value) }
 	IMPL_RM  = func(value int) BitEncoding { return NewImplicitBitEncoding(BitField_RM, value) }
@@ -158,6 +160,17 @@ var InstructionSet = []Instruction{
 	NewInstructionEncoding(OP_LOOPNZ, LIT(0b1110_0000, 8), IMPL_D(1), IP_DISP_8),
 	// Jump on CX zero
 	NewInstructionEncoding(OP_JCXZ, LIT(0b11100011, 8), IMPL_D(1), IP_DISP_8),
+
+	//
+	// Push
+	//
+
+	// Push register/memory
+	NewInstructionEncoding(OP_PUSH, LIT(0b1111_1111, 8), IMPL_D(1), IMPL_W(1), MOD, LIT(0b110, 3), RM),
+	// Push register
+	NewInstructionEncoding(OP_PUSH, LIT(0b01010, 5), REG, IMPL_D(1), IMPL_W(1)),
+	// Push segment register
+	NewInstructionEncoding(OP_PUSH, LIT(0b000, 3), NewBitEncoding(BitField_SEG_REG, 2), LIT(0b110, 3), IMPL_D(1), IMPL_W(1)),
 }
 
 func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {
@@ -201,6 +214,10 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 		nextByteIdx = 0
 	)
 
+	hasNext := func() bool {
+		return nextByteIdx < len(bytes)
+	}
+
 	next := func() byte {
 		b := bytes[nextByteIdx]
 		nextByteIdx++
@@ -233,6 +250,11 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 		// from the byte and we have read the entire current byte we
 		// need to load the next one
 		if enc.Size > 0 && bitsRead == 8 {
+			if !hasNext() {
+				found = false
+				break
+			}
+
 			b = next()
 			bitsRead = 0
 		}
@@ -272,6 +294,7 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 
 		mod, hasMod := bitFields[BitField_MOD]
 		reg, hasRegister := bitFields[BitField_REG]
+		sreg, hasSRegister := bitFields[BitField_SEG_REG]
 		rm := bitFields[BitField_RM]
 		w := bitFields[BitField_W]
 		d := bitFields[BitField_D]
@@ -307,6 +330,8 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 		if hasRegister {
 			// If we have a register we parse that as operand 1
 			operand1 = OperandRegister{Reg: parseRegister(reg, w)}
+		} else if hasSRegister {
+			operand1 = OperandRegister{Reg: parseSegmentRegister(sreg)}
 		} else if isRegisterMode && !hasRegister {
 			// If we are in register mode, but have no register the register is encoded in `rm`
 			// and we use that as operand 1 :shrug:
@@ -376,6 +401,11 @@ func parseRegister(r int, w int) Reg {
 	regs := []Reg{REG_AL, REG_CL, REG_BL, REG_DL, REG_AH, REG_CH, REG_DH, REG_BH, REG_AX, REG_CX, REG_DX, REG_BX, REG_SP, REG_BP, REG_SI, REG_DI}
 	d := w<<3 | r
 	return regs[d]
+}
+
+func parseSegmentRegister(r int) Reg {
+	regs := []Reg{REG_SEGMENT_ES, REG_SEGMENT_CS, REG_SEGMENT_SS, REG_SEGMENT_DS}
+	return regs[r]
 }
 
 func parseAddressCalculation(rm int) AddressCalculation {

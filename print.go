@@ -146,6 +146,8 @@ func opCodeToString(_ context, code OpCode) (string, error) {
 		return "loopnz", nil
 	case OP_JCXZ:
 		return "jcxz", nil
+	case OP_PUSH:
+		return "push", nil
 	}
 
 	return "", fmt.Errorf("unsupported op code: OpCode(%d)", code)
@@ -248,6 +250,15 @@ func registerToString(_ context, r Reg) string {
 		return "si"
 	case REG_DI:
 		return "di"
+
+	case REG_SEGMENT_CS:
+		return "cs"
+	case REG_SEGMENT_DS:
+		return "ds"
+	case REG_SEGMENT_SS:
+		return "ss"
+	case REG_SEGMENT_ES:
+		return "es"
 	}
 
 	// Unreachable
