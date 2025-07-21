@@ -171,6 +171,17 @@ var InstructionSet = []Instruction{
 	NewInstructionEncoding(OP_PUSH, LIT(0b01010, 5), REG, IMPL_D(1), IMPL_W(1)),
 	// Push segment register
 	NewInstructionEncoding(OP_PUSH, LIT(0b000, 3), NewBitEncoding(BitField_SEG_REG, 2), LIT(0b110, 3), IMPL_D(1), IMPL_W(1)),
+
+	//
+	// Pop
+	//
+
+	// Pop register/memory
+	NewInstructionEncoding(OP_POP, LIT(0b1000_1111, 8), IMPL_D(1), IMPL_W(1), MOD, LIT(0b000, 3), RM),
+	// Pop register
+	NewInstructionEncoding(OP_POP, LIT(0b01011, 5), REG, IMPL_D(1), IMPL_W(1)),
+	// Pop segment register
+	NewInstructionEncoding(OP_POP, LIT(0b000, 3), NewBitEncoding(BitField_SEG_REG, 2), LIT(0b111, 3), IMPL_D(1), IMPL_W(1)),
 }
 
 func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {

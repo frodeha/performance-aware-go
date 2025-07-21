@@ -148,6 +148,8 @@ func opCodeToString(_ context, code OpCode) (string, error) {
 		return "jcxz", nil
 	case OP_PUSH:
 		return "push", nil
+	case OP_POP:
+		return "pop", nil
 	}
 
 	return "", fmt.Errorf("unsupported op code: OpCode(%d)", code)
