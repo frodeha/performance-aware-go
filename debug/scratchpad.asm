@@ -1,3 +1,4 @@
 bits 16
 
-mov cl, 12
+xchg ax, [bp - 1000]
+xchg [bx + 50], bp

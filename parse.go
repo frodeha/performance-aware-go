@@ -182,6 +182,15 @@ var InstructionSet = []Instruction{
 	NewInstructionEncoding(OP_POP, LIT(0b01011, 5), REG, IMPL_D(1), IMPL_W(1)),
 	// Pop segment register
 	NewInstructionEncoding(OP_POP, LIT(0b000, 3), NewBitEncoding(BitField_SEG_REG, 2), LIT(0b111, 3), IMPL_D(1), IMPL_W(1)),
+
+	//
+	// Xchg (Exchange)
+	//
+
+	// Exchange Register/Memory with register
+	NewInstructionEncoding(OP_XCHG, LIT(0b1000011, 7), IMPL_D(1), W, MOD, REG, RM),
+	// Exchange register with accumulator
+	NewInstructionEncoding(OP_XCHG, LIT(0b10010, 5), REG, IMPL_W(1), IMPL_MOD(0b11), IMPL_RM(0b000)),
 }
 
 func NewInstructionEncoding(code OpCode, encoding ...BitEncoding) Instruction {
@@ -296,6 +305,13 @@ func tryParseInstruction(bytes []byte, i Instruction) (Instr, bool) {
 	_assert(bitsRead == 8, "expected bit pattern to end on a byte boundary")
 
 	if found {
+		if true {
+			_debug("W   = %1b\n", bitFields[BitField_W])
+			_debug("MOD = %02b\n", bitFields[BitField_MOD])
+			_debug("REG = %03b\n", bitFields[BitField_REG])
+			_debug("RM  = %03b\n", bitFields[BitField_RM])
+		}
+
 		_debug("parsed encoding parts: %+v\n", bitFields)
 
 		var (

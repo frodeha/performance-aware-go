@@ -42,6 +42,7 @@ const (
 	OP_LOOPNZ
 	OP_PUSH
 	OP_POP
+	OP_XCHG
 )
 
 type OperandRegister struct {
